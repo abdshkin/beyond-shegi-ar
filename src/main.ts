@@ -1,5 +1,10 @@
 import './ui/styles.css';
-import { TRACKING, type QualityTier } from './app/config';
+import {
+  STABILIZATION,
+  TRACKING,
+  type QualityTier,
+  type StabilizationPreset,
+} from './app/config';
 import { StateMachine, type AppState } from './app/stateMachine';
 import { PosterAr } from './ar/mindar';
 import { FallbackViewer } from './ar/fallbackViewer';
@@ -31,12 +36,17 @@ interface DebugSnapshot {
   dpr: number | null;
   canvasCount: number;
   videoCount: number;
+  stabilizationPreset: StabilizationPreset | null;
+  stabilizerPositionOffset: number;
+  stabilizerRotationOffsetDeg: number;
+  stabilizerActive: boolean;
 }
 
 interface BeyondDebugApi {
   info(): DebugSnapshot;
   seek(seconds: number, pauseTimeline?: boolean): DebugSnapshot;
   forceQuality(tier: QualityTier): void;
+  setStabilization(preset: StabilizationPreset): void;
   /** Только для отладки в консоли/тестах. */
   experience(): PosterExperience | null;
   setAutoRotate(enabled: boolean): void;
@@ -60,6 +70,11 @@ const qualityParam = params.get('quality');
 const forcedQuality: QualityTier | null =
   qualityParam === 'high' || qualityParam === 'medium' || qualityParam === 'low' ? qualityParam : null;
 const autoQuality = !forcedQuality;
+const stabParam = params.get('stab');
+const stabilizationPreset: StabilizationPreset =
+  stabParam === 'off' || stabParam === 'soft' || stabParam === 'balanced' || stabParam === 'strong'
+    ? stabParam
+    : STABILIZATION.defaultPreset;
 const mobile = isMobileDevice();
 
 if (debugMode) document.documentElement.dataset.debug = '1';
@@ -201,6 +216,7 @@ async function startAr(): Promise<void> {
     session = new PosterAr({
       container: shell.arLayer,
       imageTargetSrc: TRACKING.targetSrc,
+      stabilizationPreset,
       onFound: () => handleArFound(),
       onLost: () => handleArLost(),
       onFrame: (dt, elapsed) => {
@@ -218,8 +234,9 @@ async function startAr(): Promise<void> {
       },
     );
 
+    // Сцена добавляется в contentRoot — сглаженную дочернюю группу anchor.group.
     experience = await PosterExperience.create({
-      root: session.anchor.group,
+      root: session.contentRoot,
       renderer,
       mobile,
       debug: showDebugUi,
@@ -429,6 +446,7 @@ function collectDebug(): DebugSnapshot {
   const experience = arExperience ?? fallbackViewer?.experienceRef ?? null;
   const info = experience?.debugInfo() ?? null;
   const fb = fallbackViewer?.debugInfo() ?? null;
+  const stab = arSession?.stabilizerMetrics ?? null;
   return {
     state: machine.state,
     mode,
@@ -444,6 +462,10 @@ function collectDebug(): DebugSnapshot {
     dpr: arQuality?.dpr ?? fb?.dpr ?? null,
     canvasCount: shell.arLayer.querySelectorAll('canvas').length,
     videoCount: shell.arLayer.querySelectorAll('video').length,
+    stabilizationPreset: stab?.preset ?? null,
+    stabilizerPositionOffset: stab?.positionOffset ?? 0,
+    stabilizerRotationOffsetDeg: stab?.rotationOffsetDeg ?? 0,
+    stabilizerActive: stab?.active ?? false,
   };
 }
 
@@ -454,6 +476,7 @@ function updateDebugHud(): void {
     `state ${info.state} · mode ${info.mode ?? '-'} · phase ${info.phase ?? '-'}`,
     `t ${info.timelineTime.toFixed(2)} / ${info.timelineDuration.toFixed(1)} s · portal ${info.portalOpen.toFixed(2)} · idle ${info.idleBlend.toFixed(2)}`,
     `eagle ${info.eagleClip ?? '-'} (${info.eagleClipDuration.toFixed(2)} s) · quality ${info.tier ?? '-'} dpr ${info.dpr?.toFixed(2) ?? '-'} fps ${info.fps?.toFixed(1) ?? '-'}`,
+    `stab ${info.stabilizationPreset ?? '-'} · dP ${info.stabilizerPositionOffset.toFixed(4)} · dR ${info.stabilizerRotationOffsetDeg.toFixed(2)}°${info.stabilizerActive ? '' : ' (off)'}`,
   ];
   shell.setDebugText(lines.join('\n'));
 }
@@ -481,6 +504,10 @@ if (debugMode) {
     forceQuality: (tier: QualityTier) => {
       arQuality?.force(tier);
       fallbackViewer?.forceQuality(tier);
+      updateDebugHud();
+    },
+    setStabilization: (preset: StabilizationPreset) => {
+      arSession?.setStabilizationPreset(preset);
       updateDebugHud();
     },
     experience: () => arExperience ?? fallbackViewer?.experienceRef ?? null,

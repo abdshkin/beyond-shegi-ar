@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { MindARThree, type MindARAnchor } from 'mindar-three';
-import { QUALITY, TRACKING } from '../app/config';
+import {
+  QUALITY,
+  STABILIZATION,
+  TRACKING,
+  type StabilizationPreset,
+} from '../app/config';
+import { AnchorStabilizer, type StabilizerMetrics } from './stabilizer';
 
 export interface PosterArCallbacks {
   onFound?: () => void;
@@ -16,6 +22,8 @@ export interface PosterArOptions extends PosterArCallbacks {
   filterBeta?: number;
   warmupTolerance?: number;
   missTolerance?: number;
+  /** Пресет внешней стабилизации позы (по умолчанию из STABILIZATION.defaultPreset). */
+  stabilizationPreset?: StabilizationPreset;
 }
 
 /**
@@ -26,6 +34,13 @@ export interface PosterArOptions extends PosterArCallbacks {
 export class PosterAr {
   readonly mindar: MindARThree;
   readonly anchor: MindARAnchor;
+  /**
+   * Корень AR-сцены: дочерняя группа anchor.group, поза которой сглаживается
+   * стабилизатором. Сцена и все AR-объекты добавляются сюда (оставаясь
+   * детьми anchor.group); камера MindAR не изменяется.
+   */
+  readonly contentRoot: THREE.Group;
+  private readonly stabilizer: AnchorStabilizer;
   private readonly callbacks: PosterArCallbacks;
   private rafId = 0;
   private running = false;
@@ -55,12 +70,36 @@ export class PosterAr {
     );
 
     this.anchor = this.mindar.addAnchor(0);
+
+    // Внешняя стабилизация позы: сглаженная группа-обёртка внутри anchor.group.
+    this.contentRoot = new THREE.Group();
+    this.contentRoot.name = 'StabilizedContent';
+    this.stabilizer = new AnchorStabilizer(
+      this.anchor.group,
+      this.contentRoot,
+      options.stabilizationPreset ?? STABILIZATION.defaultPreset,
+    );
+
     this.anchor.onTargetFound = () => {
+      // После LOST/перезахвата MindAR может выдать скачок позы — сбрасываем
+      // фильтр, чтобы сцена сразу «прилипла» к плакату без плавного переезда.
+      this.stabilizer.reset();
       if (this.running) this.callbacks.onFound?.();
     };
     this.anchor.onTargetLost = () => {
+      this.stabilizer.reset();
       if (this.running) this.callbacks.onLost?.();
     };
+  }
+
+  /** Сменить пресет стабилизации на лету. */
+  setStabilizationPreset(preset: StabilizationPreset): void {
+    this.stabilizer.setPreset(preset);
+  }
+
+  /** Метрики стабилизатора для HUD/отладки. */
+  get stabilizerMetrics(): StabilizerMetrics {
+    return this.stabilizer.metrics;
   }
 
   async start(): Promise<void> {
@@ -76,6 +115,10 @@ export class PosterAr {
 
   /** Приостановить/возобновить отрисовку и колбэки (например, вкладка скрыта). */
   setRenderEnabled(enabled: boolean): void {
+    if (enabled && !this.renderEnabled) {
+      // После паузы не тянем сглаживание через большой разрыв времени.
+      this.stabilizer.reset();
+    }
     this.renderEnabled = enabled;
     this.lastAt = performance.now();
   }
@@ -130,6 +173,8 @@ export class PosterAr {
     this.lastAt = now;
     const elapsed = (now - this.startedAt) / 1000;
 
+    // Сглаживаем позу якоря до обновления сцены и отрисовки.
+    this.stabilizer.update(now);
     this.callbacks.onFrame?.(dt, elapsed);
     this.mindar.renderer.render(this.mindar.scene, this.mindar.camera);
   };

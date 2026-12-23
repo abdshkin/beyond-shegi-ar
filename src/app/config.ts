@@ -57,6 +57,73 @@ export const SCENE = {
   horizonLocalY: -0.075,
 } as const;
 
+export type StabilizationPreset = 'off' | 'soft' | 'balanced' | 'strong';
+
+export interface StabilizationTuning {
+  /** Частота среза one-euro в покое (Гц): меньше — сильнее гасится дрожание. */
+  positionMinCutoff: number;
+  /** Прибавка частоты среза на единицу скорости (единицы плаката/с). */
+  positionBeta: number;
+  /** Частота среза поворота в покое (Гц). */
+  rotationMinCutoff: number;
+  /** Прибавка частоты среза поворота на рад/с. */
+  rotationBeta: number;
+  /** Частота среза масштаба (Гц). */
+  scaleMinCutoff: number;
+  /** Скачок положения (единицы плаката), после которого фильтр мгновенно «прилипает». */
+  snapDistance: number;
+  /** Скачок поворота (рад), после которого фильтр мгновенно «прилипает». */
+  snapAngle: number;
+}
+
+/**
+ * Внешняя стабилизация позы якоря поверх one-euro фильтра MindAR.
+ * Работает только с дочерней группой внутри anchor.group; камера MindAR
+ * не изменяется. Пресет по умолчанию можно переопределить через ?stab=...
+ */
+export const STABILIZATION: {
+  defaultPreset: StabilizationPreset;
+  presets: Record<Exclude<StabilizationPreset, 'off'>, StabilizationTuning>;
+  /** Частота среза фильтра производной (Гц). */
+  dCutoff: number;
+  maxDeltaSeconds: number;
+  minDeltaSeconds: number;
+} = {
+  defaultPreset: 'balanced',
+  presets: {
+    soft: {
+      positionMinCutoff: 0.85,
+      positionBeta: 8,
+      rotationMinCutoff: 0.55,
+      rotationBeta: 4,
+      scaleMinCutoff: 0.6,
+      snapDistance: 0.35,
+      snapAngle: 0.55,
+    },
+    balanced: {
+      positionMinCutoff: 0.55,
+      positionBeta: 8,
+      rotationMinCutoff: 0.32,
+      rotationBeta: 3.5,
+      scaleMinCutoff: 0.4,
+      snapDistance: 0.3,
+      snapAngle: 0.5,
+    },
+    strong: {
+      positionMinCutoff: 0.28,
+      positionBeta: 7,
+      rotationMinCutoff: 0.18,
+      rotationBeta: 3.0,
+      scaleMinCutoff: 0.25,
+      snapDistance: 0.28,
+      snapAngle: 0.45,
+    },
+  },
+  dCutoff: 1.0,
+  maxDeltaSeconds: 0.05,
+  minDeltaSeconds: 1 / 240,
+};
+
 export const EAGLE = {
   modelUrl: './models/eagle.glb',
   /** Замедление штатной анимации модели (только AnimationMixer, не полёт). */
