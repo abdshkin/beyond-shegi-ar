@@ -10,11 +10,11 @@ export const POSTER = {
   aspect: 420 / 297,
   height: 420 / 297,
   /**
-   * Фон для fallback-режима (без камеры). Если в public/targets/ есть
-   * уменьшенный poster.png — он подхватится автоматически, иначе рисуется
-   * процедурный макет-заглушка (PLACEHOLDER, см. README).
+   * PLACEHOLDER: фон для fallback-режима (без камеры). Пока здесь null —
+   * рисуется процедурный макет-заглушка. После получения плаката положите
+   * уменьшенный poster.png в public/targets/ и укажите './targets/poster.png'.
    */
-  fallbackBoardTexture: './targets/poster.png',
+  fallbackBoardTexture: null as string | null,
 } as const;
 
 export const APP = {

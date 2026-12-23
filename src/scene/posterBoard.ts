@@ -23,8 +23,10 @@ function drawSpacedText(
 }
 
 async function useExistingPoster(): Promise<boolean> {
+  const url = POSTER.fallbackBoardTexture;
+  if (!url) return false;
   try {
-    const response = await fetch(POSTER.fallbackBoardTexture, { method: 'HEAD', cache: 'no-store' });
+    const response = await fetch(url, { method: 'HEAD', cache: 'no-store' });
     return response.ok;
   } catch {
     return false;
@@ -54,9 +56,10 @@ export async function createPosterBoardTexture(renderer: THREE.WebGLRenderer): P
   if (!ctx) throw new Error('Canvas 2D недоступен для фона fallback-режима');
 
   let usedRealPoster = false;
-  if (await useExistingPoster()) {
+  const posterUrl = POSTER.fallbackBoardTexture;
+  if (posterUrl && (await useExistingPoster())) {
     try {
-      const image = await loadImage(POSTER.fallbackBoardTexture);
+      const image = await loadImage(posterUrl);
       const scale = Math.max(BOARD_W / image.width, BOARD_H / image.height);
       const w = image.width * scale;
       const h = image.height * scale;
