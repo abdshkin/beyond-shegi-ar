@@ -95,8 +95,11 @@
 - GitHub Pages включён (Source: `gh-pages`, `/`), сайт доступен по HTTPS: **https://abdshkin.github.io/beyond-shegi-ar/** — этот адрес можно использовать для QR на плакате.
 
 **Проверено**
-- Публикация в `abdshkin/beyond-shegi-ar`: ветки `main` и `gh-pages`, Pages build `built`, HTTPS-ответ 200.
-- Живой сайт открывается в headless Chrome: стартовый экран, шрифты, ассеты, fallback-режим (фазы, беркут, звук без ошибок); проверка тем же способом, что и локальный preview.
+- Публикация в `abdshkin/beyond-shegi-ar`: ветки `main` и `gh-pages`, Pages build `built` (28.5 с), HTTPS-ответ 200, новый хэш сборки в HTML.
+- Живой сайт (https://abdshkin.github.io/beyond-shegi-ar/) в headless Chrome:
+  - без отладочных параметров: заголовок, шрифты Montserrat/Inter с казахскими глифами (`document.fonts.load` возвращает загруженные гарнитуры), фон `rgb(7, 7, 10)`, кнопка «Камерасыз көру» высотой 50 px, 0 ошибок и 0 запросов 404; fallback естественно проходит фазы («Кольцо пробуждается» на 3-й с, «Портал открывается» на 6.5-й с), «Выйти» → `START`;
+  - `?debug=1&clean=1&quality=high`: fallback-фазы и IDLE (`idleBlend = 1`), только предупреждения PMREM;
+  - AR с фейковой камерой по HTTPS: `SCANNING → AWAKENING → PORTAL → EAGLE → NEW_WORLD → IDLE`, звук вкл/выкл, «Стоп» (в `.ar-layer` 0 потомков), повторный запуск (1 видео, 1 canvas, 3 потомка, `AWAKENING`), окно «О проекте» (открытие/Escape), без ошибок в консоли.
 - `npm ci` / `npm run build` воспроизводимы (lock-файл в репозитории).
 
 **Не проверено**
