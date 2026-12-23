@@ -55,6 +55,17 @@ export const SCENE = {
   portalInnerRadius: 0.285,
   /** Высота линии горизонта внутри портала (локально от центра портала). */
   horizonLocalY: -0.075,
+  /**
+   * Трава прячется, когда зритель смотрит на плакат снизу вверх.
+   * Порог по высоте камеры в локальных координатах плаката (1 = ширина
+   * плаката, 0 = центр плаката): при y <= hideBelowY трава полностью скрыта,
+   * при y >= showAboveY видна полностью, между — плавно «уходит в землю».
+   */
+  grassView: {
+    hideBelowY: -0.3,
+    showAboveY: -0.1,
+    smoothingSeconds: 0.1,
+  },
 } as const;
 
 export type StabilizationPreset = 'off' | 'soft' | 'balanced' | 'strong';

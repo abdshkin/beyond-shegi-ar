@@ -63,6 +63,12 @@ export interface InnerWorldRig {
   update(time: number): void;
   setBladeCount(count: number): void;
   setMoteCount(count: number): void;
+  /**
+   * Видимость травы 0…1: 1 — трава выросла полностью, 0 — полностью убрана
+   * (используется при взгляде на плакат снизу вверх). Плавно укорачивает
+   * травинки от основания и отключает отрисовку при нуле.
+   */
+  setGrassViewScale(scale: number): void;
   dispose(): void;
 }
 
@@ -353,6 +359,8 @@ function createGrass(mobile: boolean): {
   const uniforms: Record<string, THREE.IUniform> = {
     uTime: { value: 0 },
     uGrowth: { value: 0 },
+    // 0…1: видимость травы (плавно убирается при взгляде снизу вверх).
+    uView: { value: 1 },
     uRootColor: { value: new THREE.Color(0x2e2110) },
     uTipColor: { value: new THREE.Color(0xdfa84f) },
     uGoldColor: { value: new THREE.Color(0xffd88a) },
@@ -363,28 +371,34 @@ function createGrass(mobile: boolean): {
     vertexShader: /* glsl */ `
       uniform float uTime;
       uniform float uGrowth;
+      uniform float uView;
       varying float vHeight;
       varying float vSway;
       varying vec3 vWorld;
 
       void main() {
         vec3 p = position;
+        // Высота травинки управляется отдельно, чтобы и рост, и «уход в землю»
+        // масштабировались от основания на грунте, а не от центра плаката.
+        float heightScale = uGrowth * uView;
         #ifdef USE_INSTANCING
-          vec4 inst = instanceMatrix * vec4(p, 1.0);
+          vec3 base = instanceMatrix[3].xyz;
+          vec3 world = base
+            + instanceMatrix[0].xyz * p.x
+            + instanceMatrix[1].xyz * (p.y * heightScale)
+            + instanceMatrix[2].xyz * p.z;
         #else
-          vec4 inst = vec4(p, 1.0);
+          vec3 world = vec3(p.x, p.y * heightScale, p.z);
         #endif
-        float sway = sin(uTime * 1.55 + inst.x * 11.0 + inst.z * 7.0) * 0.55
-                   + sin(uTime * 2.4 + inst.x * 23.0 - inst.z * 5.0) * 0.25;
-        float bend = uv.y * uv.y;
-        inst.x += sway * bend * 0.05;
-        inst.z += sway * bend * 0.018;
-        // Трава растёт от основания.
-        inst.y *= uGrowth;
+        float sway = sin(uTime * 1.55 + world.x * 11.0 + world.z * 7.0) * 0.55
+                   + sin(uTime * 2.4 + world.x * 23.0 - world.z * 5.0) * 0.25;
+        float bend = uv.y * uv.y * uView;
+        world.x += sway * bend * 0.05;
+        world.z += sway * bend * 0.018;
         vHeight = uv.y;
         vSway = sway;
-        vWorld = inst.xyz;
-        gl_Position = projectionMatrix * modelViewMatrix * inst;
+        vWorld = world;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(world, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
@@ -948,6 +962,11 @@ export function createInnerWorld(options: { mobile: boolean }): InnerWorldRig {
     },
     setMoteCount(count: number) {
       motes.setCount(count);
+    },
+    setGrassViewScale(scale: number) {
+      const value = THREE.MathUtils.clamp(scale, 0, 1);
+      grassRig.uniforms.uView!.value = value;
+      grassRig.mesh.visible = value > 0.01;
     },
     dispose() {
       motes.dispose();

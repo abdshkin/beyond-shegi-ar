@@ -126,6 +126,7 @@ export class FallbackViewer {
     this.experience = await PosterExperience.create({
       root: this.posterRoot,
       renderer: this.renderer,
+      camera: this.camera,
       mobile: this.mobile,
       debug: this.debug,
       callbacks: this.callbacks,

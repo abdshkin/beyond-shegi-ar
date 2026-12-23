@@ -40,6 +40,7 @@ interface DebugSnapshot {
   stabilizerPositionOffset: number;
   stabilizerRotationOffsetDeg: number;
   stabilizerActive: boolean;
+  grassVisibility: number;
 }
 
 interface BeyondDebugApi {
@@ -238,6 +239,7 @@ async function startAr(): Promise<void> {
     experience = await PosterExperience.create({
       root: session.contentRoot,
       renderer,
+      camera: session.mindar.camera,
       mobile,
       debug: showDebugUi,
       callbacks: makeCallbacks('ar'),
@@ -466,6 +468,7 @@ function collectDebug(): DebugSnapshot {
     stabilizerPositionOffset: stab?.positionOffset ?? 0,
     stabilizerRotationOffsetDeg: stab?.rotationOffsetDeg ?? 0,
     stabilizerActive: stab?.active ?? false,
+    grassVisibility: info?.grassVisibility ?? 0,
   };
 }
 
@@ -474,7 +477,7 @@ function updateDebugHud(): void {
   const info = collectDebug();
   const lines = [
     `state ${info.state} · mode ${info.mode ?? '-'} · phase ${info.phase ?? '-'}`,
-    `t ${info.timelineTime.toFixed(2)} / ${info.timelineDuration.toFixed(1)} s · portal ${info.portalOpen.toFixed(2)} · idle ${info.idleBlend.toFixed(2)}`,
+    `t ${info.timelineTime.toFixed(2)} / ${info.timelineDuration.toFixed(1)} s · portal ${info.portalOpen.toFixed(2)} · idle ${info.idleBlend.toFixed(2)} · grass ${info.grassVisibility.toFixed(2)}`,
     `eagle ${info.eagleClip ?? '-'} (${info.eagleClipDuration.toFixed(2)} s) · quality ${info.tier ?? '-'} dpr ${info.dpr?.toFixed(2) ?? '-'} fps ${info.fps?.toFixed(1) ?? '-'}`,
     `stab ${info.stabilizationPreset ?? '-'} · dP ${info.stabilizerPositionOffset.toFixed(4)} · dR ${info.stabilizerRotationOffsetDeg.toFixed(2)}°${info.stabilizerActive ? '' : ' (off)'}`,
   ];

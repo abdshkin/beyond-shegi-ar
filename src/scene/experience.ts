@@ -22,6 +22,11 @@ export interface ExperienceOptions {
   root: THREE.Group;
   /** Рендерер нужен для PMREM-карты окружения (золото, беркут). */
   renderer: THREE.WebGLRenderer;
+  /**
+   * Камера только для чтения (никогда не двигается нами): по её положению
+   * относительно плаката трава прячется при взгляде снизу вверх.
+   */
+  camera?: THREE.Camera | null;
   mobile: boolean;
   debug?: boolean;
   callbacks?: ExperienceCallbacks;
@@ -35,10 +40,14 @@ export interface ExperienceDebugInfo {
   eagleClipDuration: number;
   portalOpen: number;
   idleBlend: number;
+  /** Видимость травы 0…1 (0 — скрыта при взгляде снизу вверх). */
+  grassVisibility: number;
 }
 
 const FORWARD = new THREE.Vector3(0, 0, 1);
 const _v = new THREE.Vector3();
+const _camWorld = new THREE.Vector3();
+const _invRoot = new THREE.Matrix4();
 const _qa = new THREE.Quaternion();
 const _qb = new THREE.Quaternion();
 const _qr = new THREE.Quaternion();
@@ -77,6 +86,7 @@ export class PosterExperience {
   readonly timeline: gsap.core.Timeline;
 
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly camera: THREE.Camera | null;
   private readonly mobile: boolean;
   private readonly callbacks: ExperienceCallbacks;
   private readonly debug: boolean;
@@ -103,6 +113,7 @@ export class PosterExperience {
   private idleBlend = 0;
   private idleClock = 0;
   private clock = 0;
+  private grassVisibility = 1;
   private paused = false;
   private disposed = false;
   private currentPhase: ShowPhase | null = null;
@@ -110,6 +121,7 @@ export class PosterExperience {
   private constructor(options: ExperienceOptions) {
     this.root = options.root;
     this.renderer = options.renderer;
+    this.camera = options.camera ?? null;
     this.mobile = options.mobile;
     this.callbacks = options.callbacks ?? {};
     this.debug = options.debug ?? false;
@@ -618,10 +630,49 @@ export class PosterExperience {
     if (this.paused || this.disposed) return;
     const step = Math.min(0.05, Math.max(0, dt));
     this.clock += step;
+    this.updateGrassView(step);
     this.world.update(this.clock);
     this.sparks.uniforms.uTime!.value = this.clock;
     this.eagle?.update(step);
     this.applyFlight(step);
+  }
+
+  /**
+   * Трава растёт на склоне долины перед порталом и рассчитана на взгляд
+   * спереди/сверху. Если зритель смотрит на плакат снизу вверх (камера ниже
+   * центра плаката), травинки плавно уходят в землю и при нулевой видимости
+   * не рисуются вовсе; при возврате камеры на уровень плаката — отрастают.
+   * Камера при этом только читается, её положение не изменяется.
+   */
+  private updateGrassView(dt: number): void {
+    // Пока якорь скрыт (маркер не найден), траву не трогаем.
+    if (!this.camera || (this.root.parent && !this.root.parent.visible)) {
+      if (this.grassVisibility !== 1) {
+        this.grassVisibility = 1;
+        this.world.setGrassViewScale(1);
+      }
+      return;
+    }
+
+    // Положение камеры в локальных координатах плаката (1 = ширина плаката,
+    // +Y вверх, 0 — центр плаката).
+    this.root.updateWorldMatrix(true, false);
+    this.camera.getWorldPosition(_camWorld);
+    _invRoot.copy(this.root.matrixWorld).invert();
+    _camWorld.applyMatrix4(_invRoot);
+    const y = _camWorld.y;
+
+    const { hideBelowY, showAboveY, smoothingSeconds } = SCENE.grassView;
+    const target = smoothstep((y - hideBelowY) / (showAboveY - hideBelowY));
+
+    if (dt <= 0) {
+      this.grassVisibility = target;
+    } else {
+      const k = 1 - Math.exp(-dt / Math.max(0.01, smoothingSeconds));
+      this.grassVisibility += (target - this.grassVisibility) * k;
+      if (Math.abs(target - this.grassVisibility) < 0.002) this.grassVisibility = target;
+    }
+    this.world.setGrassViewScale(this.grassVisibility);
   }
 
   private applyFlight(dt: number): void {
@@ -670,6 +721,7 @@ export class PosterExperience {
       eagleClipDuration: this.eagle?.clipDuration ?? 0,
       portalOpen: this.mask.scale.x,
       idleBlend: this.idleBlend,
+      grassVisibility: this.grassVisibility,
     };
   }
 
