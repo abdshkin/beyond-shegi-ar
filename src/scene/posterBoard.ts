@@ -44,8 +44,8 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 
 /**
  * Фон-подложка для fallback-режима (просмотр без камеры).
- * Если в public/targets/ есть poster.png — используется он (обрезка по A3).
- * Иначе рисуется процедурный макет-заглушка в стиле стартового экрана
+ * Если POSTER.fallbackBoardTexture указывает на существующий poster.png —
+ * используется он (обрезка по A3). Иначе рисуется процедурный макет-заглушка
  * (PLACEHOLDER: не является финальным плакатом и не содержит настоящего QR).
  */
 export async function createPosterBoardTexture(renderer: THREE.WebGLRenderer): Promise<THREE.CanvasTexture> {

@@ -10,11 +10,11 @@ export const POSTER = {
   aspect: 420 / 297,
   height: 420 / 297,
   /**
-   * PLACEHOLDER: фон для fallback-режима (без камеры). Пока здесь null —
-   * рисуется процедурный макет-заглушка. После получения плаката положите
-   * уменьшенный poster.png в public/targets/ и укажите './targets/poster.png'.
+   * Фон для fallback-режима (без камеры): уменьшенная копия финального
+   * плаката public/targets/poster.png (1240×1754). Если файл недоступен
+   * или здесь null — рисуется процедурный макет-заглушка (PLACEHOLDER).
    */
-  fallbackBoardTexture: null as string | null,
+  fallbackBoardTexture: './targets/poster.png' as string | null,
 } as const;
 
 export const APP = {
@@ -29,11 +29,11 @@ export const APP = {
 
 export const TRACKING = {
   /**
-   * PLACEHOLDER: до получения assets-src/poster.png используется тестовая
-   * карточка из примеров MindAR. После компиляции плаката заменить на './targets/poster.mind'.
+   * Финальный маркер, скомпилированный из assets-src/poster.png (2480×3508)
+   * официальным компилятором MindAR. При любом изменении плаката перекомпилировать!
    */
-  targetSrc: './targets/PLACEHOLDER-card.mind',
-  targetSrcIsPlaceholder: true,
+  targetSrc: './targets/poster.mind',
+  targetSrcIsPlaceholder: false,
   maxTrack: 1,
   // Сглаживание one-euro фильтра MindAR. Подбирается на реальных устройствах.
   filterMinCF: 0.0001,
@@ -44,8 +44,9 @@ export const TRACKING = {
 
 export const SCENE = {
   /**
-   * PLACEHOLDER координат: кольцо-портал на макете плаката. После получения
-   * финального poster.png сверить центр и радиусы с печатным кольцом.
+   * Координаты кольца-портала на плакате BEYOND: ШЕГІ (в единицах ширины
+   * плаката = 1). Согласованы с дизайном assets-src/poster.png: при
+   * изменении положения кольца в макете обновить и эти значения.
    */
   portalCenter: { x: 0, y: 0.085, z: 0 },
   /** Внешний декоративный радиус кольца. */
