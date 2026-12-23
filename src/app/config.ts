@@ -104,8 +104,8 @@ export const QUALITY = {
   sparksDesktop: 1500,
   motesMobile: 180,
   motesDesktop: 500,
-  bladesMobile: 600,
-  bladesDesktop: 1400,
+  bladesMobile: 650,
+  bladesDesktop: 1500,
   /** Порог FPS, ниже которого автоматически снижается качество. */
   lowFpsThreshold: 26,
   /** Порог FPS для возврата к высокому качеству. */

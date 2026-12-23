@@ -1,9 +1,15 @@
+import { TRACKING } from '../app/config';
 import type { AppState } from '../app/stateMachine';
+import type { ShowPhase } from '../scene/experience';
 import type { ErrorCode } from '../utils/environment';
 
 export interface ShellHandlers {
   onStart: () => void;
+  onFallback: () => void;
   onStop: () => void;
+  onFallbackRestart: () => void;
+  onFallbackExit: () => void;
+  onToggleMute: () => void;
 }
 
 interface ErrorCopy {
@@ -12,6 +18,46 @@ interface ErrorCopy {
   textRu: string;
   textKz: string;
 }
+
+interface PhaseCopy {
+  ru: string;
+  kz: string;
+  descRu: string;
+  descKz: string;
+}
+
+const PHASE_COPY: Record<ShowPhase, PhaseCopy> = {
+  AWAKENING: {
+    ru: 'Кольцо пробуждается',
+    kz: 'Сақина оянуда',
+    descRu: 'Орнамент загорается, искры собираются вокруг портала.',
+    descKz: 'Орнамент жанады, ұшқындар портал айналасына жиналады.',
+  },
+  PORTAL: {
+    ru: 'Портал открывается',
+    kz: 'Портал ашылуда',
+    descRu: 'За кольцом рождается новый мир: степь и город будущего.',
+    descKz: 'Сақинаның ар жағында жаңа әлем туады: дала мен болашақ қаласы.',
+  },
+  EAGLE: {
+    ru: 'Беркут выходит из портала',
+    kz: 'Бүркіт порталдан шығуда',
+    descRu: 'Беркут расправляет крылья и вылетает из кольца.',
+    descKz: 'Бүркіт қанатын керіп, сақинадан ұшып шығады.',
+  },
+  NEW_WORLD: {
+    ru: 'Новый мир оживает',
+    kz: 'Жаңа әлем жандануда',
+    descRu: 'Город загорается огнями, степь дышит, беркут парит над плакатом.',
+    descKz: 'Қала шамдары жанады, дала тыныстайды, бүркіт плакат үстінде қалықтайды.',
+  },
+  IDLE: {
+    ru: 'Смотрите: плакат живёт',
+    kz: 'Қараңыз: плакат тірі',
+    descRu: 'Можно двигать телефон и рассматривать сцену с разных сторон.',
+    descKz: 'Телефонды қозғап, сахнаны әр жақтан көруге болады.',
+  },
+};
 
 const ERROR_COPY: Record<ErrorCode, ErrorCopy> = {
   IN_APP_BROWSER: {
@@ -71,30 +117,55 @@ const ERROR_COPY: Record<ErrorCode, ErrorCopy> = {
   AR_START_FAILED: {
     titleRu: 'Не удалось запустить AR-сцену',
     titleKz: 'AR сахнасын іске қосу мүмкін болмады',
-    textRu: 'Обновите страницу или откройте её в другом браузере.',
-    textKz: 'Бетті жаңартыңыз немесе басқа браузерде ашыңыз.',
+    textRu: 'Обновите страницу или откройте её в другом браузере. Можно посмотреть плакат без камеры.',
+    textKz: 'Бетті жаңартыңыз немесе басқа браузерде ашыңыз. Плакатты камерасыз да көруге болады.',
+  },
+  FALLBACK_FAILED: {
+    titleRu: 'Не удалось запустить 3D-просмотр',
+    titleKz: '3D көріністі іске қосу мүмкін болмады',
+    textRu: 'Обновите страницу и попробуйте ещё раз. Для AR-режима откройте сайт по HTTPS и разрешите камеру.',
+    textKz: 'Бетті жаңартып, қайталап көріңіз. AR режимі үшін сайтты HTTPS арқылы ашып, камераға рұқсат беріңіз.',
   },
 };
 
-const STATUS_SCANNING =
-  '<span class="status-pill__ru">Ищем тестовую карточку <em>PLACEHOLDER</em></span>' +
-  '<span class="status-pill__kz" lang="kk">PLACEHOLDER сынақ картасын іздеудеміз</span>';
+const PLACEHOLDER = TRACKING.targetSrcIsPlaceholder;
 
-const STATUS_FOUND =
-  '<span class="status-pill__ru">Тестовая карточка найдена</span>' +
-  '<span class="status-pill__kz" lang="kk">Сынақ картасы табылды</span>';
-
-const HINT_SCANNING = {
-  ru: 'Наведите камеру на тестовую карточку PLACEHOLDER — она открыта ниже на стартовом экране.',
-  kz: 'PLACEHOLDER сынақ картасын камераға бағыттаңыз — ол бастапқы экранда ашық тұр.',
+const TEXTS = {
+  scanningRu: PLACEHOLDER ? 'Ищем тестовую карточку <em>PLACEHOLDER</em>' : 'Ищем плакат',
+  scanningKz: PLACEHOLDER ? 'PLACEHOLDER сынақ картасын іздеудеміз' : 'Плакатты іздеудеміз',
+  foundRu: PLACEHOLDER ? 'Тестовая карточка найдена' : 'Плакат найден',
+  foundKz: PLACEHOLDER ? 'Сынақ картасы табылды' : 'Плакат табылды',
+  lostRu: PLACEHOLDER ? 'Карточка потеряна из виду' : 'Плакат потерян из виду',
+  lostKz: PLACEHOLDER ? 'Карточка көзден таса болды' : 'Плакат көзден таса болды',
+  hintScanRu: PLACEHOLDER
+    ? 'Наведите камеру на тестовую карточку PLACEHOLDER — она открыта на стартовом экране или во второй вкладке.'
+    : 'Наведите камеру на плакат целиком: кольцо должно оказаться в рамке.',
+  hintScanKz: PLACEHOLDER
+    ? 'PLACEHOLDER сынақ картасын камераға бағыттаңыз — ол бастапқы экранда немесе екінші қойындыда ашық.'
+    : 'Камераны плакатқа толық бағыттаңыз: сақина раманың ішінде болуы керек.',
+  hintFoundRu: PLACEHOLDER
+    ? 'Держите карточку в кадре — представление начнётся само и продлится около 18 секунд.'
+    : 'Держите плакат в кадре — представление начнётся само и продлится около 18 секунд.',
+  hintFoundKz: PLACEHOLDER
+    ? 'Карточканы кадрда ұстаңыз — көрініс өзі басталып, шамамен 18 секундға созылады.'
+    : 'Плакатты кадрда ұстаңыз — көрініс өзі басталып, шамамен 18 секундға созылады.',
+  hintLostRu: PLACEHOLDER
+    ? 'Наведите камеру на карточку снова — представление продолжится с того же места.'
+    : 'Наведите камеру на плакат снова — представление продолжится с того же места.',
+  hintLostKz: PLACEHOLDER
+    ? 'Камераны карточкаға қайта бағыттаңыз — көрініс сол жерден жалғасады.'
+    : 'Камераны плакатқа қайта бағыттаңыз — көрініс сол жерден жалғасады.',
+  hintPhaseRu: 'Можно отойти на шаг, чтобы плакат поместился в кадр целиком.',
+  hintPhaseKz: 'Плакат кадрға толық сыйуы үшін бір қадам артқа шегінуге болады.',
+  muteOnTitle: 'Дыбыс қосулы',
+  muteOnSmall: 'Звук включён',
+  muteOffTitle: 'Дыбыс өшірулі',
+  muteOffSmall: 'Звук выключен',
+  muteIconOn: '♪',
+  muteIconOff: '×',
 };
 
-const HINT_FOUND = {
-  ru: 'Куб должен оставаться на карточке при движении и наклоне телефона.',
-  kz: 'Телефонды қозғалтқанда және еңкейткенде куб картада қалуы керек.',
-};
-
-const TEMPLATE = /* html */ `
+const TEAMPLATE_START = /* html */ `
 <div class="app" data-state="START">
   <div class="ar-layer" data-role="ar-layer" hidden></div>
 
@@ -132,6 +203,9 @@ const TEMPLATE = /* html */ `
           <button class="btn btn--primary btn--compact" data-role="retry" type="button">
             <span class="btn__label"><span>Қайталау</span><small>Повторить</small></span>
           </button>
+          <button class="btn btn--ghost btn--compact" data-role="error-fallback" type="button" hidden>
+            <span class="btn__label"><span>Камерасыз көру</span><small>Без камеры</small></span>
+          </button>
           <button class="btn btn--ghost btn--compact" data-role="dismiss-error" type="button">
             <span class="btn__label"><span>Жабу</span><small>Закрыть</small></span>
           </button>
@@ -143,10 +217,10 @@ const TEMPLATE = /* html */ `
       <div class="action-card__intro">
         <p class="action-card__lead">
           <strong>Смотрите, как плакат оживает.</strong>
-          Разрешите камеру и наведите телефон на плакат.
+          Разрешите камеру и наведите телефон на плакат: кольцо станет порталом, из которого вылетит беркут.
         </p>
         <p class="action-card__lead-kz" lang="kk">
-          Камераға рұқсат беріп, телефонды плакатқа бағыттаңыз.
+          Камераға рұқсат беріп, телефонды плакатқа бағыттаңыз: сақина порталға айналып, одан бүркіт ұшып шығады.
         </p>
       </div>
 
@@ -155,14 +229,19 @@ const TEMPLATE = /* html */ `
         <span class="btn__label"><span>AR іске қосу</span><small>Запустить AR</small></span>
       </button>
 
+      <button class="btn btn--ghost btn--fallback" data-role="fallback-start" type="button">
+        <span class="btn__play" aria-hidden="true">▶</span>
+        <span class="btn__label"><span>Камерасыз көру</span><small>Смотреть без камеры</small></span>
+      </button>
+
       <p class="action-card__note">
         Звук включится только после нажатия. Кадры камеры никуда не отправляются и не сохраняются.
       </p>
 
-      <details class="test-card">
+      <details class="test-card" data-role="test-card" ${PLACEHOLDER ? '' : 'hidden'}>
         <summary>
           <span class="tag">PLACEHOLDER</span>
-          <span>Тестовая карточка этапа 3</span>
+          <span>Тестовая карточка вместо плаката</span>
           <span class="test-card__chevron" aria-hidden="true">⌄</span>
         </summary>
         <div class="test-card__body">
@@ -198,7 +277,9 @@ const TEMPLATE = /* html */ `
 
     <footer class="footer">
       <span>Digital Kazakhstan 2026</span>
-      <span>AR Experience</span>
+      <button class="footer__link" data-role="about-open" type="button">
+        О проекте <span lang="kk">· Жоба туралы</span>
+      </button>
     </footer>
   </section>
 
@@ -208,11 +289,18 @@ const TEMPLATE = /* html */ `
     <p class="ar-loading__kz" lang="kk">Камера сұранып, сахна дайындалуда…</p>
   </div>
 
-  <div class="scan-ui" data-role="scan-ui" data-found="false" hidden>
+  <div class="scan-ui" data-role="scan-ui" data-found="false" data-lost="false" data-phase="false" hidden>
     <div class="scan-ui__top">
       <div class="status-pill" role="status" aria-live="polite">
         <span class="status-pill__dot" aria-hidden="true"></span>
-        <span class="status-pill__text" data-role="status-text">${STATUS_SCANNING}</span>
+        <span class="status-pill__text" data-role="status-text"></span>
+      </div>
+      <div class="phase-pill" data-role="phase-pill" hidden>
+        <span class="phase-pill__dot" aria-hidden="true"></span>
+        <span class="phase-pill__text">
+          <span data-role="phase-ru"></span>
+          <small lang="kk" data-role="phase-kz"></small>
+        </span>
       </div>
     </div>
 
@@ -227,14 +315,107 @@ const TEMPLATE = /* html */ `
 
     <div class="scan-ui__bottom">
       <div class="hint-card">
-        <p class="hint-card__ru" data-role="hint-ru">${HINT_SCANNING.ru}</p>
-        <p class="hint-card__kz" lang="kk" data-role="hint-kz">${HINT_SCANNING.kz}</p>
+        <p class="hint-card__ru" data-role="hint-ru"></p>
+        <p class="hint-card__kz" lang="kk" data-role="hint-kz"></p>
       </div>
-      <button class="btn btn--ghost btn--stop" data-role="stop" type="button">
-        <span class="btn__label"><span>Тоқтату</span><small>Остановить</small></span>
-      </button>
+      <div class="scan-controls">
+        <button class="btn btn--ghost btn--compact mute-toggle" data-role="mute-toggle" type="button">
+          <span class="mute-toggle__icon" aria-hidden="true" data-role="mute-icon">♪</span>
+          <span class="btn__label">
+            <span data-role="mute-title">Дыбыс қосулы</span>
+            <small data-role="mute-small">Звук включён</small>
+          </span>
+        </button>
+        <button class="btn btn--ghost btn--stop" data-role="stop" type="button">
+          <span class="btn__label"><span>Тоқтату</span><small>Остановить</small></span>
+        </button>
+      </div>
     </div>
   </div>
+
+  <section class="fallback-ui" data-role="fallback-ui" aria-label="Просмотр без камеры" hidden>
+    <div class="fallback-stage" data-role="fallback-stage"></div>
+    <div class="fallback-shade" aria-hidden="true"></div>
+    <div class="fallback-top">
+      <div class="fallback-badge">
+        <span class="tag">FALLBACK</span>
+        <span class="fallback-badge__text">Камерасыз · Без камеры</span>
+      </div>
+      <div class="fallback-phase" role="status" aria-live="polite">
+        <p class="fallback-phase__ru" data-role="fallback-phase-ru"></p>
+        <p class="fallback-phase__kz" lang="kk" data-role="fallback-phase-kz"></p>
+      </div>
+    </div>
+    <div class="fallback-bottom">
+      <p class="fallback-desc" data-role="fallback-desc-ru"></p>
+      <p class="fallback-desc fallback-desc--kz" lang="kk" data-role="fallback-desc-kz"></p>
+      <div class="fallback-controls">
+        <button class="btn btn--ghost btn--compact" data-role="fallback-restart" type="button">
+          <span class="btn__label"><span>Қайта бастау</span><small>Заново</small></span>
+        </button>
+        <button class="btn btn--ghost btn--compact mute-toggle" data-role="mute-toggle" type="button">
+          <span class="mute-toggle__icon" aria-hidden="true" data-role="mute-icon">♪</span>
+          <span class="btn__label">
+            <span data-role="mute-title">Дыбыс қосулы</span>
+            <small data-role="mute-small">Звук включён</small>
+          </span>
+        </button>
+        <button class="btn btn--ghost btn--compact" data-role="fallback-exit" type="button">
+          <span class="btn__label"><span>Шығу</span><small>Выйти</small></span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <div class="modal" data-role="about-modal" role="dialog" aria-modal="true" aria-labelledby="about-title" hidden>
+    <div class="modal__backdrop" data-role="about-backdrop"></div>
+    <div class="modal__panel" role="document">
+      <button class="modal__close" data-role="about-close" type="button" aria-label="Закрыть окно «О проекте»">×</button>
+      <p class="modal__eyebrow">BEYOND: ШЕГІ · AR EXPERIENCE</p>
+      <h2 class="modal__title" id="about-title">О проекте <small lang="kk">Жоба туралы</small></h2>
+      <div class="modal__scroll">
+        <p>
+          <strong>BEYOND: ШЕГІ</strong> — интерактивный плакат-портал. Наведите камеру на плакат
+          (или включите режим без камеры), чтобы орнамент ожил, кольцо открыло портал в степь
+          и город будущего, а из портала вылетел беркут — символ свободы и связи времён.
+        </p>
+        <p lang="kk">
+          <strong>BEYOND: ШЕГІ</strong> — интерактивті плакат-портал. Орнамент жанданып, сақина
+          дала мен болашақ қаласына портал ашып, одан бостандық пен ұрпақтар байланысының
+          символы — бүркіт ұшып шығуы үшін камераны плакатқа бағыттаңыз (немесе камерасыз режимді қосыңыз).
+        </p>
+        <h3>Как это работает <small lang="kk">Қалай жұмыс істейді</small></h3>
+        <ul>
+          <li><strong>С камерой:</strong> откройте сайт по HTTPS, разрешите камеру и наведите телефон на плакат. Камера полностью принадлежит MindAR — приложение не двигает её вручную.</li>
+          <li><strong>Без камеры:</strong> тот же сценарий и звук в отдельном 3D-просмотре; сцену можно вращать пальцем или мышью.</li>
+          <li><strong>Звук</strong> синтезируется в браузере (Web Audio API) и включается только после нажатия кнопки.</li>
+        </ul>
+        ${
+          PLACEHOLDER
+            ? `<div class="modal__notice">
+          <span class="tag">PLACEHOLDER</span>
+          <p>Демо-версия использует тестовую карточку MindAR вместо плаката: финальный <code>poster.png</code> ещё не добавлен. Все временные заглушки перечислены в README проекта.</p>
+        </div>`
+            : ''
+        }
+        <h3>Конфиденциальность <small lang="kk">Құпиялылық</small></h3>
+        <p>
+          Видео с камеры обрабатывается только на устройстве и никуда не отправляется и не сохраняется.
+          Регистрации, аналитики и рекламы нет. Настройка звука хранится локально в браузере.
+        </p>
+        <h3>Авторы и лицензии <small lang="kk">Авторлар мен лицензиялар</small></h3>
+        <ul class="modal__credits">
+          <li>Модель беркута <em>animated EAGLE</em> — Asim3d, лицензия CC BY 4.0 (Sketchfab).</li>
+          <li>MindAR 1.2.5 — © hiukim, MIT; Three.js 0.161.0 — MIT; GSAP 3.13.0 — GreenSock Standard.</li>
+          <li>Шрифты Montserrat и Inter — SIL Open Font License 1.1.</li>
+          <li>Процедурные город, степь, орнамент, частицы и звук созданы для этого проекта.</li>
+        </ul>
+        <p class="modal__foot">Учебный проект · Digital Kazakhstan 2026</p>
+      </div>
+    </div>
+  </div>
+
+  <pre class="debug-hud" data-role="debug-hud" hidden></pre>
 </div>
 `;
 
@@ -244,43 +425,85 @@ function must<T extends HTMLElement>(root: ParentNode, selector: string): T {
   return element;
 }
 
+function mustAll<T extends HTMLElement>(root: ParentNode, selector: string): T[] {
+  return Array.from(root.querySelectorAll<T>(selector));
+}
+
 /**
- * Разметка и состояния оверлеев. На этапе 3 намеренно минимальна:
- * стартовый экран, загрузка, сканирование, ошибка. Полный интерфейс — этап 7.
+ * Разметка и состояния интерфейса: стартовый экран, загрузка, сканирование,
+ * fallback-просмотр, ошибки и окно «О проекте». Тексты — на русском и казахском.
  */
 export class AppShell {
   readonly arLayer: HTMLDivElement;
+  readonly fallbackStage: HTMLElement;
 
   private readonly root: HTMLElement;
   private readonly app: HTMLDivElement;
   private readonly startScreen: HTMLElement;
   private readonly loading: HTMLDivElement;
   private readonly scanUi: HTMLDivElement;
+  private readonly fallbackUi: HTMLElement;
   private readonly errorPanel: HTMLElement;
   private readonly statusText: HTMLElement;
+  private readonly phasePill: HTMLElement;
+  private readonly phaseRu: HTMLElement;
+  private readonly phaseKz: HTMLElement;
   private readonly hintRu: HTMLElement;
   private readonly hintKz: HTMLElement;
   private readonly startButton: HTMLButtonElement;
+  private readonly errorFallbackButton: HTMLButtonElement;
+  private readonly aboutModal: HTMLDivElement;
+  private readonly debugHud: HTMLElement;
+  private readonly muteButtons: HTMLButtonElement[];
+  private readonly fallbackPhaseRu: HTMLElement;
+  private readonly fallbackPhaseKz: HTMLElement;
+  private readonly fallbackDescRu: HTMLElement;
+  private readonly fallbackDescKz: HTMLElement;
+
+  private lastFocused: HTMLElement | null = null;
+  private found = false;
+  private lost = false;
+  private muted = false;
+  private currentPhase: ShowPhase | null = null;
 
   constructor(root: HTMLElement, handlers: ShellHandlers) {
     this.root = root;
-    this.root.innerHTML = TEMPLATE;
+    this.root.innerHTML = TEAMPLATE_START;
 
     this.app = must<HTMLDivElement>(this.root, '.app');
     this.arLayer = must<HTMLDivElement>(this.root, '[data-role="ar-layer"]');
+    this.fallbackStage = must<HTMLElement>(this.root, '[data-role="fallback-stage"]');
     this.startScreen = must<HTMLElement>(this.root, '[data-role="start-screen"]');
     this.loading = must<HTMLDivElement>(this.root, '[data-role="ar-loading"]');
     this.scanUi = must<HTMLDivElement>(this.root, '[data-role="scan-ui"]');
+    this.fallbackUi = must<HTMLElement>(this.root, '[data-role="fallback-ui"]');
     this.errorPanel = must<HTMLElement>(this.root, '[data-role="error-panel"]');
     this.statusText = must<HTMLElement>(this.root, '[data-role="status-text"]');
+    this.phasePill = must<HTMLElement>(this.root, '[data-role="phase-pill"]');
+    this.phaseRu = must<HTMLElement>(this.root, '[data-role="phase-ru"]');
+    this.phaseKz = must<HTMLElement>(this.root, '[data-role="phase-kz"]');
     this.hintRu = must<HTMLElement>(this.root, '[data-role="hint-ru"]');
     this.hintKz = must<HTMLElement>(this.root, '[data-role="hint-kz"]');
+    this.fallbackPhaseRu = must<HTMLElement>(this.root, '[data-role="fallback-phase-ru"]');
+    this.fallbackPhaseKz = must<HTMLElement>(this.root, '[data-role="fallback-phase-kz"]');
+    this.fallbackDescRu = must<HTMLElement>(this.root, '[data-role="fallback-desc-ru"]');
+    this.fallbackDescKz = must<HTMLElement>(this.root, '[data-role="fallback-desc-kz"]');
+    this.aboutModal = must<HTMLDivElement>(this.root, '[data-role="about-modal"]');
+    this.debugHud = must<HTMLElement>(this.root, '[data-role="debug-hud"]');
+    this.muteButtons = mustAll<HTMLButtonElement>(this.root, '[data-role="mute-toggle"]');
+
     this.startButton = must<HTMLButtonElement>(this.root, '[data-role="start"]');
+    this.errorFallbackButton = must<HTMLButtonElement>(this.root, '[data-role="error-fallback"]');
 
     this.startButton.addEventListener('click', () => handlers.onStart());
-    must<HTMLButtonElement>(this.root, '[data-role="stop"]').addEventListener('click', () =>
-      handlers.onStop(),
+    must<HTMLButtonElement>(this.root, '[data-role="fallback-start"]').addEventListener('click', () =>
+      handlers.onFallback(),
     );
+    this.errorFallbackButton.addEventListener('click', () => {
+      this.hideError();
+      handlers.onFallback();
+    });
+    must<HTMLButtonElement>(this.root, '[data-role="stop"]').addEventListener('click', () => handlers.onStop());
     must<HTMLButtonElement>(this.root, '[data-role="retry"]').addEventListener('click', () => {
       this.hideError();
       handlers.onStart();
@@ -288,27 +511,60 @@ export class AppShell {
     must<HTMLButtonElement>(this.root, '[data-role="dismiss-error"]').addEventListener('click', () => {
       this.hideError();
     });
+    must<HTMLButtonElement>(this.root, '[data-role="fallback-restart"]').addEventListener('click', () =>
+      handlers.onFallbackRestart(),
+    );
+    must<HTMLButtonElement>(this.root, '[data-role="fallback-exit"]').addEventListener('click', () =>
+      handlers.onFallbackExit(),
+    );
+    for (const button of this.muteButtons) {
+      button.addEventListener('click', () => handlers.onToggleMute());
+    }
+
+    // Окно «О проекте».
+    must<HTMLButtonElement>(this.root, '[data-role="about-open"]').addEventListener('click', () =>
+      this.openAbout(),
+    );
+    must<HTMLButtonElement>(this.root, '[data-role="about-close"]').addEventListener('click', () =>
+      this.closeAbout(),
+    );
+    must<HTMLElement>(this.root, '[data-role="about-backdrop"]').addEventListener('click', () =>
+      this.closeAbout(),
+    );
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !this.aboutModal.hidden) {
+        event.preventDefault();
+        this.closeAbout();
+      }
+    });
+
+    this.setMuted(false);
   }
 
   setState(state: AppState): void {
     this.app.dataset.state = state;
   }
 
-  /** Показать стартовый экран (например, после остановки AR). */
+  /** Стартовый экран (в том числе после остановки AR/fallback). */
   showStart(clearError = true): void {
     this.startScreen.hidden = false;
     this.loading.hidden = true;
     this.scanUi.hidden = true;
+    this.fallbackUi.hidden = true;
     this.arLayer.hidden = true;
+    this.currentPhase = null;
+    this.found = false;
+    this.lost = false;
     if (clearError) this.hideError();
   }
 
-  /** Показать слой камеры и скрыть стартовый экран, чтобы не перехватывал жесты. */
+  /** AR-слой с камерой; стартовый экран скрывается, чтобы не перехватывал жесты. */
   showArLayer(): void {
     this.arLayer.hidden = false;
     this.startScreen.hidden = true;
     this.scanUi.hidden = true;
     this.loading.hidden = true;
+    this.fallbackUi.hidden = true;
   }
 
   showLoading(): void {
@@ -319,21 +575,122 @@ export class AppShell {
   showScanning(): void {
     this.loading.hidden = true;
     this.scanUi.hidden = false;
-    this.setFound(false);
+    this.found = false;
+    this.lost = false;
+    this.currentPhase = null;
+    this.phasePill.hidden = true;
+    this.scanUi.dataset.found = 'false';
+    this.scanUi.dataset.lost = 'false';
+    this.scanUi.dataset.phase = 'false';
+    this.renderStatus();
+  }
+
+  showFallback(): void {
+    this.startScreen.hidden = true;
+    this.arLayer.hidden = true;
+    this.loading.hidden = true;
+    this.scanUi.hidden = true;
+    this.fallbackUi.hidden = false;
+    this.found = false;
+    this.lost = false;
+    this.currentPhase = null;
+    this.setPhaseText(null);
   }
 
   setFound(found: boolean): void {
+    this.found = found;
+    if (found) this.lost = false;
     this.scanUi.dataset.found = String(found);
-    this.statusText.innerHTML = found ? STATUS_FOUND : STATUS_SCANNING;
-    this.hintRu.textContent = found ? HINT_FOUND.ru : HINT_SCANNING.ru;
-    this.hintKz.textContent = found ? HINT_FOUND.kz : HINT_SCANNING.kz;
+    this.scanUi.dataset.lost = String(this.lost);
+    this.renderStatus();
   }
 
-  showError(code: ErrorCode): void {
+  setLost(lost: boolean): void {
+    this.lost = lost;
+    if (lost) this.found = false;
+    this.scanUi.dataset.lost = String(lost);
+    this.scanUi.dataset.found = String(this.found);
+    this.renderStatus();
+  }
+
+  setPhase(phase: ShowPhase | null): void {
+    this.currentPhase = phase;
+    this.setPhaseText(phase);
+  }
+
+  private setPhaseText(phase: ShowPhase | null): void {
+    const copy = phase ? PHASE_COPY[phase] : null;
+    if (copy) {
+      this.phaseRu.textContent = copy.ru;
+      this.phaseKz.textContent = copy.kz;
+      this.fallbackPhaseRu.textContent = copy.ru;
+      this.fallbackPhaseKz.textContent = copy.kz;
+      this.fallbackDescRu.textContent = copy.descRu;
+      this.fallbackDescKz.textContent = copy.descKz;
+    } else {
+      this.phaseRu.textContent = '';
+      this.phaseKz.textContent = '';
+    }
+    this.renderStatus();
+  }
+
+  private renderStatus(): void {
+    const placeholder = PLACEHOLDER;
+    this.phasePill.hidden = !this.found || !this.currentPhase;
+    // Когда представление идёт, рамка сканирования почти растворяется.
+    this.scanUi.dataset.phase = String(this.found && this.currentPhase !== null);
+
+    if (this.lost) {
+      this.statusText.innerHTML =
+        `<span class="status-pill__ru">${TEXTS.lostRu}</span>` +
+        `<span class="status-pill__kz" lang="kk">${TEXTS.lostKz}</span>`;
+      this.hintRu.textContent = TEXTS.hintLostRu;
+      this.hintKz.textContent = TEXTS.hintLostKz;
+      return;
+    }
+
+    if (this.found) {
+      this.statusText.innerHTML =
+        `<span class="status-pill__ru">${TEXTS.foundRu}</span>` +
+        `<span class="status-pill__kz" lang="kk">${TEXTS.foundKz}</span>`;
+      const showPhaseHints = this.currentPhase !== null;
+      this.hintRu.textContent = showPhaseHints ? TEXTS.hintPhaseRu : TEXTS.hintFoundRu;
+      this.hintKz.textContent = showPhaseHints ? TEXTS.hintPhaseKz : TEXTS.hintFoundKz;
+      return;
+    }
+
+    void placeholder;
+    this.statusText.innerHTML =
+      `<span class="status-pill__ru">${TEXTS.scanningRu}</span>` +
+      `<span class="status-pill__kz" lang="kk">${TEXTS.scanningKz}</span>`;
+    this.hintRu.textContent = TEXTS.hintScanRu;
+    this.hintKz.textContent = TEXTS.hintScanKz;
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    for (const button of this.muteButtons) {
+      button.setAttribute('aria-pressed', String(!muted));
+      const title = button.querySelector<HTMLElement>('[data-role="mute-title"]');
+      const small = button.querySelector<HTMLElement>('[data-role="mute-small"]');
+      const icon = button.querySelector<HTMLElement>('[data-role="mute-icon"]');
+      if (title) title.textContent = muted ? TEXTS.muteOffTitle : TEXTS.muteOnTitle;
+      if (small) small.textContent = muted ? TEXTS.muteOffSmall : TEXTS.muteOnSmall;
+      if (icon) icon.textContent = muted ? TEXTS.muteIconOff : TEXTS.muteIconOn;
+      button.classList.toggle('is-muted', muted);
+    }
+  }
+
+  get isMuted(): boolean {
+    return this.muted;
+  }
+
+  showError(code: ErrorCode, allowFallback: boolean): void {
     const copy = ERROR_COPY[code];
     this.arLayer.hidden = true;
     this.loading.hidden = true;
     this.scanUi.hidden = true;
+    this.fallbackUi.hidden = true;
     this.startScreen.hidden = false;
 
     must<HTMLElement>(this.root, '[data-role="error-title-ru"]').textContent = copy.titleRu;
@@ -341,9 +698,9 @@ export class AppShell {
     must<HTMLElement>(this.root, '[data-role="error-text-ru"]').textContent = copy.textRu;
     must<HTMLElement>(this.root, '[data-role="error-text-kz"]').textContent = copy.textKz;
     must<HTMLElement>(this.root, '[data-role="error-code"]').textContent = `Код: ${code}`;
+    this.errorFallbackButton.hidden = !allowFallback;
     this.errorPanel.hidden = false;
 
-    // Прокручиваем к сообщению и переводим фокус на «Повторить» для клавиатуры.
     const retry = must<HTMLButtonElement>(this.root, '[data-role="retry"]');
     this.errorPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     retry.focus({ preventScroll: true });
@@ -351,5 +708,27 @@ export class AppShell {
 
   hideError(): void {
     this.errorPanel.hidden = true;
+  }
+
+  openAbout(): void {
+    this.lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.aboutModal.hidden = false;
+    document.body.classList.add('modal-open');
+    must<HTMLButtonElement>(this.root, '[data-role="about-close"]').focus({ preventScroll: true });
+  }
+
+  closeAbout(): void {
+    if (this.aboutModal.hidden) return;
+    this.aboutModal.hidden = true;
+    document.body.classList.remove('modal-open');
+    this.lastFocused?.focus({ preventScroll: true });
+  }
+
+  showDebugHud(visible: boolean): void {
+    this.debugHud.hidden = !visible;
+  }
+
+  setDebugText(text: string): void {
+    this.debugHud.textContent = text;
   }
 }

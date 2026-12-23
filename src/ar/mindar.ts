@@ -32,6 +32,7 @@ export class PosterAr {
   private started = false;
   private startedAt = 0;
   private lastAt = 0;
+  private renderEnabled = true;
 
   constructor(options: PosterArOptions) {
     this.callbacks = options;
@@ -71,6 +72,12 @@ export class PosterAr {
     this.startedAt = performance.now();
     this.lastAt = this.startedAt;
     this.scheduleFrame();
+  }
+
+  /** Приостановить/возобновить отрисовку и колбэки (например, вкладка скрыта). */
+  setRenderEnabled(enabled: boolean): void {
+    this.renderEnabled = enabled;
+    this.lastAt = performance.now();
   }
 
   stop(): void {
@@ -114,6 +121,11 @@ export class PosterAr {
     this.scheduleFrame();
 
     const now = performance.now();
+    if (!this.renderEnabled || document.hidden) {
+      // Вкладка скрыта: не тратим батарею и не накапливаем dt.
+      this.lastAt = now;
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0, (now - this.lastAt) / 1000));
     this.lastAt = now;
     const elapsed = (now - this.startedAt) / 1000;

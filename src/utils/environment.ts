@@ -13,7 +13,8 @@ export type ErrorCode =
   | 'CAMERA_NOT_FOUND'
   | 'CAMERA_BUSY'
   | 'CAMERA_FAILED'
-  | 'AR_START_FAILED';
+  | 'AR_START_FAILED'
+  | 'FALLBACK_FAILED';
 
 export class AppError extends Error {
   readonly code: ErrorCode;
@@ -36,7 +37,7 @@ export function detectInAppBrowser(userAgent = navigator.userAgent): boolean {
   return IN_APP_BROWSER_RE.test(userAgent);
 }
 
-function hasWebGL(): boolean {
+export function hasWebGL(): boolean {
   try {
     const canvas = document.createElement('canvas');
     const gl =
