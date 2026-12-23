@@ -1,0 +1,26 @@
+{
+  "name": "beyond-shegi-ar",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "BEYOND: ШЕГІ — интерактивный WebAR-плакат (учебный проект)",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "gsap": "3.13.0",
+    "three": "0.161.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/three": "0.161.0",
+    "typescript": "5.9.3",
+    "vite": "7.1.7"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
