@@ -168,22 +168,44 @@ const TEXTS = {
 const TEAMPLATE_START = /* html */ `
 <div class="app" data-state="START">
   <div class="ar-layer" data-role="ar-layer" hidden></div>
+  <div class="hud-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
   <section class="start-screen" data-role="start-screen" aria-labelledby="hero-title">
-    <div class="ornament-ring" aria-hidden="true"></div>
-
     <header class="topline">
-      <div class="topline__brand">
-        <span>DIGITAL</span><span>KAZAKHSTAN</span><span>2026</span>
-      </div>
-      <div class="topline__badge"><span aria-hidden="true">✦</span> AR EXPERIENCE</div>
+      <div class="topline__sys"><span class="topline__tick" aria-hidden="true"></span>SYS//BEYOND-2026</div>
+      <div class="topline__badge"><span class="topline__dot" aria-hidden="true"></span>AR-02 · ONLINE</div>
     </header>
 
     <div class="hero">
-      <p class="hero__eyebrow">ОЖИВШИЙ ПЛАКАТ <span aria-hidden="true">·</span> ЖАНДАНҒАН ПЛАКАТ</p>
-      <h1 class="hero__title" id="hero-title">
-        <span class="hero__title-top">BEYOND:</span>
-        <span class="hero__title-bottom">ШЕГІ</span>
+      <img
+        class="hero__emblem"
+        src="./ui/emblem.png"
+        alt=""
+        aria-hidden="true"
+        width="1500"
+        height="420"
+        decoding="async"
+      />
+      <p class="hero__eyebrow">// ОЖИВШИЙ ПЛАКАТ <span aria-hidden="true">·</span> ЖАНДАНҒАН ПЛАКАТ</p>
+      <h1 class="hero__title" id="hero-title" aria-label="BEYOND: ШЕГІ">
+        <img
+          class="hero__title-top"
+          src="./ui/title-beyond.png"
+          alt=""
+          aria-hidden="true"
+          width="678"
+          height="125"
+          decoding="async"
+        />
+        <img
+          class="hero__title-bottom"
+          src="./ui/title-shegi.png"
+          alt=""
+          aria-hidden="true"
+          width="762"
+          height="226"
+          decoding="async"
+        />
       </h1>
       <p class="hero__slogan-kz" lang="kk">Өткеннен — болашаққа</p>
       <p class="hero__slogan-ru">Из прошлого — в будущее</p>
@@ -214,6 +236,11 @@ const TEAMPLATE_START = /* html */ `
     </section>
 
     <section class="action-card" aria-label="Запуск AR">
+      <div class="action-card__head">
+        <span>// AR PORTAL SYSTEM</span>
+        <span>READY · 100%</span>
+      </div>
+      <div class="stripe-line" aria-hidden="true"></div>
       <div class="action-card__intro">
         <p class="action-card__lead">
           <strong>Смотрите, как плакат оживает.</strong>
@@ -284,7 +311,9 @@ const TEAMPLATE_START = /* html */ `
   </section>
 
   <div class="ar-loading" data-role="ar-loading" role="status" aria-live="polite" hidden>
+    <div class="ar-loading__badge">// PORTAL LINK · LOADING</div>
     <div class="ar-loading__spinner" aria-hidden="true"></div>
+    <div class="loading-bar" aria-hidden="true"><i></i></div>
     <p class="ar-loading__ru">Запрашиваем камеру и готовим сцену…</p>
     <p class="ar-loading__kz" lang="kk">Камера сұранып, сахна дайындалуда…</p>
   </div>
@@ -371,7 +400,7 @@ const TEAMPLATE_START = /* html */ `
     <div class="modal__backdrop" data-role="about-backdrop"></div>
     <div class="modal__panel" role="document">
       <button class="modal__close" data-role="about-close" type="button" aria-label="Закрыть окно «О проекте»">×</button>
-      <p class="modal__eyebrow">BEYOND: ШЕГІ · AR EXPERIENCE</p>
+      <p class="modal__eyebrow">SYS//BEYOND-2026 · ABOUT</p>
       <h2 class="modal__title" id="about-title">О проекте <small lang="kk">Жоба туралы</small></h2>
       <div class="modal__scroll">
         <p>
@@ -409,6 +438,7 @@ const TEAMPLATE_START = /* html */ `
           <li>MindAR 1.2.5 — © hiukim, MIT; Three.js 0.161.0 — MIT; GSAP 3.13.0 — GreenSock Standard.</li>
           <li>Шрифты Montserrat и Inter — SIL Open Font License 1.1.</li>
           <li>Процедурные город, степь, орнамент, частицы и звук созданы для этого проекта.</li>
+          <li>Дизайн плаката и интерфейса — авторская работа в стиле синего ретро-футуристичного HUD.</li>
         </ul>
         <p class="modal__foot">Учебный проект · Digital Kazakhstan 2026</p>
       </div>
